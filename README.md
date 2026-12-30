@@ -31,8 +31,8 @@ In the `smithplates` plugin settings:
 ## Run the example
 
 The [example projection](examples/record.json) comes from the core package's
-`examples/record.smithy`. To build the provider from source, check out both
-repositories side by side and use Rust 1.101.0:
+`examples/record.smithy`. To build the provider from source, use Rust
+1.101.0. Cargo fetches the pinned schema planner on the first build:
 
 ```sh
 cargo build --locked

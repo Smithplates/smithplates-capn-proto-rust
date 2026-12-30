@@ -160,6 +160,7 @@ dependencies = [
 [[package]]
 name = "smithplates-capn-proto-core"
 version = "0.1.0"
+source = "git+https://github.com/Smithplates/smithplates-capn-proto-core.git?rev=20ac3c7790f0b296dd70f4af30f5d4b6937fea67#20ac3c7790f0b296dd70f4af30f5d4b6937fea67"
 dependencies = [
  "anyhow",
  "serde",
