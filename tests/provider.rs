@@ -1,7 +1,7 @@
 use std::fs;
-use std::io::Write;
+use std::io::{Seek, Write};
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use serde_json::{Value, json};
 use tempfile::tempdir;
@@ -19,14 +19,11 @@ const FILES: [&str; 6] = [
 ];
 
 fn run(command: &mut Command, input: &[u8]) -> Output {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
-    child.wait_with_output().unwrap()
+    // Invalid settings can make the provider exit before reading stdin.
+    let mut stdin = tempfile::tempfile().unwrap();
+    stdin.write_all(input).unwrap();
+    stdin.rewind().unwrap();
+    command.stdin(stdin).output().unwrap()
 }
 
 fn success(output: Output) -> Vec<u8> {
@@ -137,6 +134,15 @@ fn sensitive_models_fail_before_writing() {
             "{error}"
         );
     }
+}
+
+#[test]
+fn reports_settings_errors_before_reading_large_input() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("wire");
+    let out = invoke(&dir, &vec![b' '; 2 * 1024 * 1024], b"{}");
+    assert!(!out.status.success() && out.stdout.is_empty() && !dir.exists());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("invalid settings"));
 }
 
 #[test]
