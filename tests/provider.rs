@@ -81,8 +81,62 @@ fn environment_free_generation_is_reproducible_after_member_reordering() {
         );
     }
     let schema = fs::read_to_string(first.join("wire.capnp")).unwrap();
-    assert!(schema.contains("title @0 :Text;\n  count @1 :Int32 = 7;"));
-    assert!(schema.contains("isActive @2 :BoolValue;"));
+    assert!(schema.contains("title @0 :Text; # required: null is invalid"));
+    assert!(schema.contains("count @1 :Int32 = 7; # default: 7"));
+    assert!(schema.contains("isActive @2 :BoolValue; # optional: null means absent"));
+    assert!(schema.contains("payload @3 :Data; # optional: null means absent"));
+}
+
+#[test]
+fn presence_comments_distinguish_empty_defaults_without_changing_wire_declarations() {
+    let tmp = tempdir().unwrap();
+    let original = tmp.path().join("original");
+    let defaulted = tmp.path().join("defaulted");
+    generate(&original, MODEL);
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    let fields = &mut model["shapes"]["demo#Record"]["members"];
+    fields["title"]["traits"]
+        .as_object_mut()
+        .unwrap()
+        .remove("smithy.api#required");
+    for name in ["title", "payload"] {
+        fields[name]["traits"]["smithy.api#default"] = json!("");
+    }
+    generate(&defaulted, model.to_string().as_bytes());
+    let before = fs::read_to_string(original.join("wire.capnp")).unwrap();
+    let after = fs::read_to_string(defaulted.join("wire.capnp")).unwrap();
+    assert!(after.contains("title @0 :Text; # default: empty string"));
+    assert!(after.contains("payload @3 :Data; # default: empty blob"));
+    fn declaration(line: &str) -> &str {
+        line.split_once(" #").map_or(line, |(field, _)| field)
+    }
+    assert!(
+        before
+            .lines()
+            .map(declaration)
+            .eq(after.lines().map(declaration))
+    );
+}
+
+#[test]
+fn sensitive_models_fail_before_writing() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("wire");
+    for (pointer, context) in [
+        ("/shapes/demo#Record", "root demo#Record"),
+        ("/shapes/demo#Record/members/title", "demo#Record$title"),
+        ("/shapes/demo#Count", "target demo#Count"),
+    ] {
+        let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+        model.pointer_mut(pointer).unwrap()["traits"]["smithy.api#sensitive"] = json!({});
+        let output = invoke(&dir, model.to_string().as_bytes(), SETTINGS);
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success() && output.stdout.is_empty() && !dir.exists());
+        assert!(
+            error.contains(context) && error.contains("smithy.api#sensitive"),
+            "{error}"
+        );
+    }
 }
 
 #[test]
@@ -257,23 +311,30 @@ fn exchange_with_capnp_and_across_schema_revisions() {
 fn required_scalar_presence() {
     let tmp = tempdir().unwrap();
     let dir = tmp.path().join("required");
+    let old = tmp.path().join("optional");
     let mut model: Value = serde_json::from_slice(MODEL).unwrap();
     model["shapes"]["demo#Record"]["members"] = json!({
         "rowID": {
             "target": "smithy.api#Long",
-            "traits": {"smithplates.capnp#ordinal": 0, "smithy.api#required": {}}
+            "traits": {"smithplates.capnp#ordinal": 0}
         },
         "delta": {
             "target": "smithy.api#Byte",
             "traits": {"smithplates.capnp#ordinal": 1, "smithy.api#default": -128}
         }
     });
+    generate(&old, model.to_string().as_bytes());
+    model["shapes"]["demo#Record"]["members"]["rowID"]["traits"]["smithy.api#required"] = json!({});
     generate(&dir, model.to_string().as_bytes());
-    fs::write(dir.join("missing.bin"), cpp_encode(&dir, "()")).unwrap();
-    fs::write(
-        dir.join("zero.bin"),
-        cpp_encode(&dir, "(rowID = (value = 0))"),
-    )
-    .unwrap();
+    for (path, presence) in [(&old, "optional"), (&dir, "required")] {
+        let schema = fs::read_to_string(path.join("wire.capnp")).unwrap();
+        assert!(schema.contains(&format!("rowID @0 :Int64Value; # {presence}:")));
+    }
+    // Both schemas encode the same bytes, but the new decoder rejects an omitted rowID.
+    for (file, input) in [("missing.bin", "()"), ("zero.bin", "(rowID = (value = 0))")] {
+        let bytes = cpp_encode(&old, input);
+        assert_eq!(bytes, cpp_encode(&dir, input));
+        fs::write(dir.join(file), bytes).unwrap();
+    }
     run_consumer(&dir, include_str!("consumer/required.rs"));
 }

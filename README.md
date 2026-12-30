@@ -90,6 +90,10 @@ and floats retain their widths. String becomes `String`, Blob becomes
 field starts a new word (`isActive` → `is_active`, `rowID` → `row_i_d`).
 Reserved Rust names and conflicting type names are rejected.
 
+Generation rejects `@sensitive` on the selected structure, its members or
+their primitive targets, including named aliases. The derived `Debug`
+implementation and public `wire_capnp` bindings can reveal field values.
+
 Required and defaulted fields have plain Rust types. Optional fields use
 `Option<T>`; `Some(false)`, `Some(0)` and empty values survive a round trip.
 Required or optional scalars use a struct pointer on the wire. Defaulted
@@ -103,7 +107,10 @@ echo '(title = "sample", isActive = (value = false))' |
 
 The absent `count` decodes to `7`. Keep the schema ID, field ordinals,
 types, presence and defaults stable. Append optional or defaulted fields
-at the next ordinal. See the core package for the full mapping and exclusions.
+at the next ordinal. Review each field's presence comment in `wire.capnp`.
+Tightening presence is incompatible: making an optional field required
+rejects older messages that omit it, even when the wire layout is unchanged.
+See the core package for the full mapping and exclusions.
 Application-level Smithy constraints belong to the caller.
 
 `encode(&Record) -> capnp::Result<Vec<u8>>` and
