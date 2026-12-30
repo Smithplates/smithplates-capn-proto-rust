@@ -139,3 +139,28 @@ The last command needs `capnp` and the consumer dependencies. It builds
 fresh base, extended and required-field crates in temporary directories,
 exchanges messages with the independent CLI in both directions and tests
 the frame limits. The provider runs with its environment cleared throughout.
+
+## Registry release
+
+On PRs and manual runs, [Release](.github/workflows/release.yml) checks
+`rusty-smithy.json` against the Cargo version, exact prerequisite and SHA-256
+of the locked `x86_64-unknown-linux-gnu` build. The staged executable generates
+`wire.capnp` and Rust code from the example in an empty directory outside the checkout.
+Before tagging the provider, confirm the [model tag](#select-the-provider)
+is selectable (`active` or `deprecated`) on the registry's `main` branch.
+
+1. Keep `SMITHPLATES_RELEASES_ENABLED` unset until registry activation,
+   immutable releases and protected `v*` tags are in place. Restrict both
+   environments to those tags and require independent approval. Store
+   `REGISTRY_ISSUE_TOKEN` only in `registry-request`, scoped to Issues write
+   access on the registry alone.
+2. With rollout approval, set the repository variable to `true`. Before tagging,
+   verify the reviewed commit is in the first-parent history of `main`
+   (`git fetch origin main` then `git log --first-parent FETCH_HEAD`).
+   Create a protected `vX.Y.Z` tag matching `Cargo.toml` at that commit. Approve
+   `plugin-release`, then `registry-request` to submit for catalog review.
+   Only the first attempt can publish or submit.
+3. On failure, inspect the release and uploads. Search open and closed requests.
+   [Submit manually](https://github.com/Smithplates/rusty-smithy-plugin-registry/blob/main/docs/publisher.md)
+   only for a verified release with no request. Never move tags or replace
+   assets. Use a new version for changed bytes.
