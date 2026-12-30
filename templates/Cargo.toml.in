@@ -1,0 +1,17 @@
+[package]
+name = "smithplates-wire"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+publish = false
+
+[workspace]
+
+[dependencies]
+capnp = { version = "=0.28.8", features = ["unaligned"] }
+
+[build-dependencies]
+capnpc = "=0.28.5"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,76 @@
+{
+  "smithy": "2.0",
+  "shapes": {
+    "demo#Count": {
+      "type": "integer"
+    },
+    "demo#Record": {
+      "type": "structure",
+      "members": {
+        "title": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithplates.capnp#ordinal": 0,
+            "smithy.api#required": {}
+          }
+        },
+        "count": {
+          "target": "demo#Count",
+          "traits": {
+            "smithplates.capnp#ordinal": 1,
+            "smithy.api#default": 7
+          }
+        },
+        "isActive": {
+          "target": "smithy.api#Boolean",
+          "traits": {
+            "smithplates.capnp#ordinal": 2
+          }
+        },
+        "payload": {
+          "target": "smithy.api#Blob",
+          "traits": {
+            "smithplates.capnp#ordinal": 3
+          }
+        }
+      },
+      "traits": {
+        "smithplates.capnp#schema": {
+          "id": "0xeedcba9876543210"
+        }
+      }
+    },
+    "smithplates.capnp#ordinal": {
+      "type": "integer",
+      "traits": {
+        "smithy.api#documentation": "A permanent field number. Assign consecutive ordinals starting at zero.",
+        "smithy.api#range": {
+          "max": 65535,
+          "min": 0
+        },
+        "smithy.api#trait": {
+          "selector": "structure > member"
+        }
+      }
+    },
+    "smithplates.capnp#schema": {
+      "type": "structure",
+      "members": {
+        "id": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#documentation": "Keep this file ID across revisions. Allocate a new ID with `capnp id`.",
+            "smithy.api#pattern": "^0x[89a-fA-F][0-9a-fA-F]{15}$",
+            "smithy.api#required": {}
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#documentation": "A Cap'n Proto file rooted at this structure.",
+        "smithy.api#trait": {
+          "selector": "structure"
+        }
+      }
+    }
+  }
+}

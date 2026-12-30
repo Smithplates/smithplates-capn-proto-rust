@@ -1,0 +1,15 @@
+use smithplates_wire::{Record, decode, encode};
+
+fn main() -> capnp::Result<()> {
+    let record = Record {
+        title: "sample".into(),
+        count: 7,
+        is_active: Some(false),
+        payload: None,
+    };
+    let bytes = encode(&record)?;
+    let decoded = decode(&bytes)?;
+    assert_eq!(record, decoded);
+    println!("{} bytes: {decoded:?}", bytes.len());
+    Ok(())
+}
